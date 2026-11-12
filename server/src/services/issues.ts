@@ -52,7 +52,7 @@ import {
   resolveEffectiveStorageProjectId,
 } from "./task-assignee-storage-compatibility.js";
 import { type AuthorizationActor, canActorReadIssuePrivacy, executionWorkspaceReadSqlCondition, issueReadSqlCondition, projectReadSqlCondition } from "./authorization.js";
-import { assertExecutionWorkspaceRecordAccess, assertTaskWorkspaceSourceProjectAccess } from "./task-workspace-access.js";
+import { assertAssigneeCanAccessTaskProject, assertExecutionWorkspaceRecordAccess, assertTaskWorkspaceSourceProjectAccess } from "./task-workspace-access.js";
 import { type TaskWorkspaceSelection, type TaskWorkspaceIntent } from "@paperclipai/shared";
 import {
   executionWorkspaceService,
@@ -13000,6 +13000,8 @@ export function issueService(db: Db, options?: IssueServiceOptions) {
           }),
         );
 
+        // The project is final here: explicit, inherited, or a personal project.
+        await assertAssigneeCanAccessTaskProject(tx, values as Parameters<typeof assertAssigneeCanAccessTaskProject>[1]);
         if (values.parentId || values.executionWorkspaceId || values.status === "done" || values.status === "cancelled") {
           await notifyTerminalWorkspaceWork(tx, values.executionWorkspaceId ? `workspace:${values.executionWorkspaceId}`
             : values.parentId ? `issue:${values.parentId}` : undefined);
@@ -14061,6 +14063,14 @@ export function issueService(db: Db, options?: IssueServiceOptions) {
               tx,
             ),
           );
+        }
+        // The patch now holds its final project, so check the assignee before
+        // this update cancels handoffs or wakes, or writes the task.
+        const nextAssignment = { ...receiptExisting, ...patch } as typeof issues.$inferSelect;
+        if (nextAssignment.assigneeAgentId && (nextAssignment.assigneeAgentId !== receiptExisting.assigneeAgentId
+          || nextAssignment.projectId !== receiptExisting.projectId
+          || nextAssignment.workspaceSelection?.selection.kind !== receiptExisting.workspaceSelection?.selection.kind)) {
+          await assertAssigneeCanAccessTaskProject(tx, nextAssignment);
         }
         if (actorAgentId && actorRunId) {
           // Recheck under a run lock: a request admitted before Stop must not
