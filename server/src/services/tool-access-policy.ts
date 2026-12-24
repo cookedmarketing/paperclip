@@ -1490,6 +1490,20 @@ function hasConfig(config: Record<string, unknown> | null | undefined) {
   return Boolean(config && Object.keys(config).length > 0);
 }
 
+const REQUIRE_APPROVAL_PROVENANCE_CONFIG_KEYS = new Set([
+  "source",
+  "connectionId",
+  "catalogEntryId",
+  "agentId",
+]);
+
+function isSupportedRequireApprovalConfig(config: Record<string, unknown>) {
+  return Object.entries(config).every(([key, value]) => (
+    REQUIRE_APPROVAL_PROVENANCE_CONFIG_KEYS.has(key)
+    && (value === null || value === undefined || typeof value === "string")
+  ));
+}
+
 function assertSupportedGenericPolicyShape(
   policyType: string,
   conditions: Record<string, unknown> | null | undefined,
@@ -1497,6 +1511,12 @@ function assertSupportedGenericPolicyShape(
 ) {
   assertGenericPolicyType(policyType);
   assertSupportedPolicyConditions(conditions);
+  if (policyType === "require_approval" && hasConfig(config)) {
+    if (!isSupportedRequireApprovalConfig(config!)) {
+      throw unprocessable(`Tool policy type '${policyType}' does not support config`);
+    }
+    return;
+  }
   if (policyType !== "rate_limit" && hasConfig(config)) {
     throw unprocessable(`Tool policy type '${policyType}' does not support config`);
   }
