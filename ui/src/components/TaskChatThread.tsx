@@ -795,6 +795,7 @@ export function TaskChatThread(props: TaskChatThreadProps) {
     onSteerQueuedComment,
     queuedMessageAutoSteerDelayMs = QUEUED_MESSAGE_AUTO_STEER_DELAY_MS,
     onDiscardQueuedComment,
+    onDeleteComment,
     blockedBy = EMPTY_BLOCKED_BY,
     blockerAttention,
     liveIssueIds,
@@ -3382,7 +3383,17 @@ export function TaskChatThread(props: TaskChatThreadProps) {
   // buttons render only when the host wired a vote handler.
   const renderMessageActions = useCallback(
     (item: TaskChatMessageItem) => {
-      if (item.author !== "agent" || item.optimistic || item.hasContinuation) return null;
+      if (item.optimistic) return null;
+      if (item.author === "human") {
+        if (!item.isCurrentUser || !onDeleteComment || item.id.startsWith("interaction-response:")) return null;
+        return (
+          <TaskChatBubbleActions
+            copyText={item.text}
+            onDelete={() => onDeleteComment(item.id)}
+          />
+        );
+      }
+      if (item.author !== "agent" || item.hasContinuation) return null;
       return (
         <TaskChatBubbleActions
           copyText={replyCopyText(item)}
@@ -3402,6 +3413,7 @@ export function TaskChatThread(props: TaskChatThreadProps) {
     },
     [
       onVote,
+      onDeleteComment,
       feedbackVoteByTargetId,
       feedbackDataSharingPreference,
       feedbackTermsUrl,
