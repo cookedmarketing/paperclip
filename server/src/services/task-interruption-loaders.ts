@@ -393,6 +393,7 @@ export type RetryDependencies = {
   blocked: boolean;
   cancelled: boolean;
   savingFilesOnly: boolean;
+  unresolvedBlockerIssueIds?: string[];
 };
 
 export type BatchedRecoveryActionRow = {
@@ -822,6 +823,7 @@ export async function loadRetryDependencyMap(
       blocked: statuses.includes("blocked"),
       cancelled: statuses.includes("cancelled"),
       savingFilesOnly: blockerList.every((id) => saving.has(id)),
+      unresolvedBlockerIssueIds: blockerList,
     });
   }
   return map;
