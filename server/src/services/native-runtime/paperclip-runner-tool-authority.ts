@@ -81,7 +81,8 @@ import {
 import { sendAgentChatMessage } from "../agent-chat-messages.js";
 import { ToolGatewayHttpError } from "../tool-gateway.js";
 import { formatAssignedToolGatewayError, type createAssignedMcpTools } from "./assigned-mcp-tools.js";
-import { CLAUDE_RUNNER_TOOL_RESULT_MAX_BYTES, captureRunnerToolResult, fitRunnerToolResultPage, READ_TOOL_RESULT, READ_TOOL_RESULT_DEFINITION, readToolResultSchema, RUNNER_TOOL_RESULT_MAX_BYTES } from "./runner-tool-results.js";
+import { captureAssignedToolResult } from "./assigned-tool-result-images.js";
+import { CLAUDE_RUNNER_TOOL_RESULT_MAX_BYTES, fitRunnerToolResultPage, READ_TOOL_RESULT, READ_TOOL_RESULT_DEFINITION, readToolResultSchema, RUNNER_TOOL_RESULT_MAX_BYTES } from "./runner-tool-results.js";
 import { assertAssignableAgent } from "../agent-assignability.js";
 import { approvalReadSqlCondition, canActorReadApproval, authorizationService, authorizationServiceWithRetainedRows, issueReadPrivacySelection, issueReadSqlCondition, type AuthorizationActor } from "../authorization.js";
 import { resolveCoreTrustPreset } from "../trust-preset-resolver.js";
@@ -362,6 +363,8 @@ type Binding = {
   assignedMcpTools?: Awaited<ReturnType<typeof createAssignedMcpTools>>;
   /** Server-derived from the pinned provider, never obtained from tool input. */
   assignedToolResultPresentation?: "claude";
+  /** Checked per call: the provider pack can change after the binding is made. */
+  assignedToolResultImages?: () => boolean;
   runAttachReservedBytes?: number;
   apiToolsEnabled?: boolean;
   workMode?: "standard" | "planning" | "ask" | "skill_test";
@@ -1143,7 +1146,7 @@ export class PaperclipRunnerToolAuthority {
         }
         throw formatAssignedToolGatewayError(error);
       }
-      return captureRunnerToolResult(result, this.#responseCaptureIo("runner.assigned_tool"), this.binding.assignedToolResultPresentation);
+      return captureAssignedToolResult(result, this.#responseCaptureIo("runner.assigned_tool"), this.binding.assignedToolResultPresentation, this.binding.assignedToolResultImages);
     }
     if (isConnectorTool(call.tool)) {
       if (!this.#hasAssignedConnectorTool(call.tool)) throw forbidden("Connector tool is not available to this run");
